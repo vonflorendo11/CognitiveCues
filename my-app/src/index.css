@@ -1,3 +1,4 @@
+/* RESET + FONT RENDERING */
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
@@ -5,9 +6,42 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  /* Prevent ResizeObserver infinite callbacks */
+  overflow-y: scroll;
 }
 
+/* Code font */
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+/* Prevent ResizeObserver loop caused by 100% height elements */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Prevent layout jumps from the hidden webcam */
+.hidden-webcam-layer {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  z-index: -9999 !important;
+  pointer-events: none !important;
+}
+
+/* Fix CodeEditor container resizing loops */
+.monaco-editor, 
+.code-editor-container, 
+.react-monaco-editor-container {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* Keep panels stable (prevents ResizeObserver overflow error) */
+* {
+  box-sizing: border-box;
 }

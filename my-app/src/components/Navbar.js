@@ -23,7 +23,7 @@ export default function Navbar({ onNavigate, user, onLogout, currentPage }) {
 
         <nav className="nav-right">
           {isQuizPage ? (
-            // QUIZ MODE — only show a red Quit button
+            // QUIZ MODE — red Quit button only
             <button
               className="btn"
               style={{
@@ -40,17 +40,42 @@ export default function Navbar({ onNavigate, user, onLogout, currentPage }) {
           ) : user ? (
             // NORMAL NAV (logged in)
             <>
-              <button className="nav-link" onClick={() => onNavigate('modules')}>Modules</button>
-              <button className="nav-link" onClick={() => onNavigate('quiz', { moduleId: 'intro', title: 'Quick Quiz' })}>Quiz</button>
-              <button className="nav-link" onClick={() => onNavigate('profile')}>Profile</button>
+              <button className="nav-link" onClick={() => onNavigate('modules')}>
+                Modules
+              </button>
+
+              <button
+                className="nav-link"
+                onClick={() =>
+                  onNavigate('quiz', { moduleId: 'intro', title: 'Quick Quiz' })
+                }
+              >
+                Quiz
+              </button>
+
+              <button className="nav-link" onClick={() => onNavigate('analytics')}>
+                Analytics
+              </button>
+
+              <button className="nav-link" onClick={() => onNavigate('profile')}>
+                Profile
+              </button>
+
               <span className="nav-user">{user.username}</span>
-              <button className="btn btn-ghost" onClick={onLogout}>Sign out</button>
+
+              <button className="btn btn-ghost" onClick={onLogout}>
+                Sign out
+              </button>
             </>
           ) : (
             // GUEST NAV
             <>
-              <button className="nav-link" onClick={() => onNavigate('login')}>Sign in</button>
-              <button className="nav-link" onClick={() => onNavigate('register')}>Register</button>
+              <button className="nav-link" onClick={() => onNavigate('login')}>
+                Sign in
+              </button>
+              <button className="nav-link" onClick={() => onNavigate('register')}>
+                Register
+              </button>
             </>
           )}
         </nav>

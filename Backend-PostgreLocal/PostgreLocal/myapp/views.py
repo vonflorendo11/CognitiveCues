@@ -1,17 +1,81 @@
-from django.shortcuts import HttpResponse
+import os
+import base64
+import cv2
+import numpy as np
+import xgboost as xgb
+import csv
+from datetime import datetime
+
+from django.conf import settings
+from django.http import JsonResponse, HttpResponse
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import csrf_exempt
-from .utils.judge0_client import submit_code, get_submission_result
+
+from ultralytics import YOLO
+
 from .models import User, Quiz
 from .serializer import UserSerializer, QuizSerializer
+from .utils.judge0_client import submit_code, get_submission_result
+from .services import predict_behavior
 
 
-# -------------------------
-# User Registration
-# -------------------------
+# ----------------------------------------------------
+# 🔵 READ CSV SAFELY (FOR ANALYTICS)
+# ----------------------------------------------------
+@csrf_exempt
+def get_behavior_log(request):
+    log_path = os.path.join(settings.BASE_DIR, "behavior_logs.csv")
+
+    if not os.path.exists(log_path):
+        return JsonResponse({
+            "status": "empty",
+            "records": []
+        })
+
+    records = []
+    with open(log_path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            records.append(row)
+
+    if len(records) == 0:
+        return JsonResponse({
+            "status": "empty",
+            "records": []
+        })
+
+    return JsonResponse({
+        "status": "ok",
+        "records": records
+    })
+
+
+# ----------------------------------------------------
+# Load YOLO + XGBoost ONCE
+# ----------------------------------------------------
+model_path = os.path.join(settings.BASE_DIR, 'myapp', 'my_model.pt')
+yolo_model = YOLO(model_path)
+
+xgb_model = xgb.Booster()
+xgb_model.load_model(os.path.join(settings.BASE_DIR, 'myapp', 'xgb_behavior.json'))
+
+BEHAVIOR_CLASSES = [
+    "rapid_blinking",
+    "blank_expression",
+    "lip_biting",
+    "crossed_arms",
+    "touching_face",
+    "frowning",
+]
+
+
+# ----------------------------------------------------
+# USER REGISTRATION
+# ----------------------------------------------------
 @method_decorator(csrf_exempt, name='dispatch')
 class RegisterView(APIView):
 
@@ -30,8 +94,6 @@ class RegisterView(APIView):
 
     def post(self, request):
         data = dict(request.data)
-
-        # Flatten lists (for form-data requests)
         for key, value in data.items():
             if isinstance(value, list) and len(value) > 0:
                 data[key] = value[0]
@@ -40,14 +102,15 @@ class RegisterView(APIView):
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-# -------------------------
-# User Detail
-# -------------------------
+# ----------------------------------------------------
+# USER DETAIL
+# ----------------------------------------------------
 class UserDetailView(APIView):
-  
+
     def get(self, request, username):
         try:
             user = User.objects.get(username=username)
@@ -58,15 +121,14 @@ class UserDetailView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-# -------------------------
-# Login
-# -------------------------
+# ----------------------------------------------------
+# LOGIN
+# ----------------------------------------------------
 @method_decorator(csrf_exempt, name='dispatch')
 class LoginView(APIView):
 
     def post(self, request):
         data = dict(request.data)
-
         for key, value in data.items():
             if isinstance(value, list) and len(value) > 0:
                 data[key] = value[0]
@@ -75,10 +137,8 @@ class LoginView(APIView):
         password_hash = data.get('password_hash')
 
         if not username or not password_hash:
-            return Response(
-                {"message": "username and password_hash are required"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"message": "username and password_hash are required"},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         try:
             user = User.objects.get(username=username)
@@ -92,10 +152,11 @@ class LoginView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-# -------------------------
-# Quizzes
-# -------------------------
+# ----------------------------------------------------
+# QUIZZES
+# ----------------------------------------------------
 class QuizView(APIView):
+
     def get(self, request):
         difficulty = request.GET.get('quiz_difficulty')
         number = request.GET.get('quiz_number')
@@ -108,55 +169,58 @@ class QuizView(APIView):
             except Quiz.DoesNotExist:
                 return Response({"error": "Quiz not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        # if no parameters → return all quizzes
         quizzes = Quiz.objects.all()
         serializer = QuizSerializer(quizzes, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-#  -------------------------
-# Code Execution with Judge0
-# -------------------------
+# ----------------------------------------------------
+# JUDGE0 CODE EXECUTION
+# ----------------------------------------------------
 class CodeExecutionView(APIView):
-    """
-    Handles code submissions to Judge0 and returns a submission token.
-    """
 
     def post(self, request):
         code = request.data.get("source_code")
         language_id = request.data.get("language_id")
         stdin = request.data.get("stdin", "")
 
-        # Validate incoming data
         if not code or not language_id:
-            return Response(
-                {"error": "Both 'source_code' and 'language_id' are required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            return Response({"error": "Both 'source_code' and 'language_id' are required."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         try:
             token = submit_code(code, language_id, stdin)
             return Response({"token": token}, status=status.HTTP_200_OK)
         except Exception as e:
-            # Log and return a readable error if Judge0 fails
-            print("🔥 Error submitting code to Judge0:", str(e))
-            return Response(
-                {"error": f"Failed to submit code: {str(e)}"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            print("🔥 Error submitting code:", str(e))
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 class CodeResultView(APIView):
-    """
-    Retrieves the result of a Judge0 submission by token.
-    """
 
     def get(self, request, token):
         try:
             result = get_submission_result(token)
             return Response(result, status=status.HTTP_200_OK)
         except Exception as e:
-            print("🔥 Error retrieving result from Judge0:", str(e))
-            return Response(
-                {"error": f"Failed to retrieve result: {str(e)}"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            print("🔥 Error:", str(e))
+            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# ----------------------------------------------------
+# BEHAVIOR DETECTION (MAIN ENDPOINT)
+# ----------------------------------------------------
+@csrf_exempt
+def detect_behavior(request):
+
+    print("🔵 Received request method:", request.method)
+    if request.method != "POST":
+        return JsonResponse({"error": "POST only"}, status=400)
+
+    base64_img = request.POST.get("image")
+    if not base64_img:
+        return JsonResponse({"error": "No image received"}, status=400)
+
+    result = predict_behavior(base64_img)
+
+    return JsonResponse(result)

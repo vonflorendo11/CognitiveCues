@@ -1,0 +1,50 @@
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0); /* fully transparent overlay */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+.modal-content {
+  background: transparent;   /* remove box background */
+  backdrop-filter: none;     /* no blur */
+  padding: 0;                /* remove padding box look */
+  box-shadow: none;          /* remove drop shadow */
+  width: auto;               /* shrink to content */
+  border-radius: 0;          /* no rounded borders */
+  color: white;
+}
+
+.modal-title {
+  font-size: 1.2rem;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.modal-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.hint-item {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s, transform 0.15s;
+  background: transparent !important;   /* REMOVE BLACK BG */
+}
+
+/* Subtle academic hover (optional) */
+.hint-item:hover {
+  background: transparent !important;   /* NO BG ON HOVER */
+  color: #d0d0d0;                       /* light fade text */
+  transform: translateX(3px);           /* small shift */
+}
