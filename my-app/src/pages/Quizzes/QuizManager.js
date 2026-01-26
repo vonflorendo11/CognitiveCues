@@ -1,7 +1,6 @@
 // src/quizzes/QuizManager.js
 import getQuiz from "../../Query/GetQuizes";
 
-// Define which quizzes exist
 const quizDefinitions = [
   { difficulty: "A", number: 1 },
   { difficulty: "A", number: 2 },
@@ -14,32 +13,32 @@ const quizDefinitions = [
   { difficulty: "C", number: 3 },
 ];
 
-// Central in-memory storage
 const quizMap = new Map();
 
-/**
- * Loads all quizzes from backend into the quizMap.
- * If a quiz already exists, preserves its editedCode.
- */
 export async function loadAllQuizzes() {
   const promises = quizDefinitions.map(async ({ difficulty, number }) => {
     const key = `${difficulty}${number}`;
+
     try {
       const quizData = await getQuiz(difficulty, number);
-
+      console.log("🧪 RAW quizData from backend:", quizData);
       const existing = quizMap.get(key);
+
       quizMap.set(key, {
-        id: key,
+        quizId: Number(quizData.quizId), // ✅ NOW CORRECT
+        key,
         difficulty,
         number,
-        title: quizData.problem_title || `Quiz ${key}`,
-        problemStatement: quizData.problem_description || "",
-        initialCode: quizData.initial_code || "",
-        editedCode: existing?.editedCode || "", // preserve edits
+
+        // ✅ MATCH BACKEND KEYS
+        title: quizData.title,
+        problemStatement: quizData.question,
+        initialCode: quizData.initialCode || "",
+
+        editedCode: existing?.editedCode || "",
       });
 
-      console.log(`✅ Loaded quiz ${key} (${difficulty} - ${number})`);
-
+      console.log(`✅ Loaded quiz ${key} → DB id ${quizData.quizId}`);
     } catch (err) {
       console.error(`❌ Failed to load quiz ${key}:`, err);
     }
@@ -47,38 +46,28 @@ export async function loadAllQuizzes() {
 
   await Promise.all(promises);
 
-  console.log("✅ All quizzes loaded:");
   console.table(
     Array.from(quizMap.values()).map(q => ({
-      id: q.id,
+      quizId: q.quizId,
+      key: q.key,
       difficulty: q.difficulty,
       number: q.number,
-      title: q.title,
     }))
   );
 
   return quizMap;
 }
 
-/**
- * Returns the list of all quizzes as an array.
- */
 export function getAllQuizzes() {
   return Array.from(quizMap.values());
 }
 
-/**
- * Returns a single quiz object.
- */
-export function getQuizById(id) {
-  return quizMap.get(id);
+export function getQuizById(key) {
+  return quizMap.get(key);
 }
 
-/**
- * Updates a quiz’s edited code.
- */
-export function setEditedCode(id, code) {
-  const quiz = quizMap.get(id);
+export function setEditedCode(key, code) {
+  const quiz = quizMap.get(key);
   if (!quiz) return;
-  quizMap.set(id, { ...quiz, editedCode: code });
+  quizMap.set(key, { ...quiz, editedCode: code });
 }

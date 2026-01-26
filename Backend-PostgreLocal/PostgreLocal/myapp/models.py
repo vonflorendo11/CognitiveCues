@@ -1,82 +1,58 @@
 from django.db import models
-from django.db.models.signals import post_migrate
-from django.dispatch import receiver
+from django.utils import timezone
 
-class Module(models.Model):
-    id = models.AutoField(primary_key=True)
-    title = models.CharField(max_length=100, unique=True)
-    class Meta:
-        db_table = 'module'
-    def __str__(self):
-        return self.title
-
-
-class Lesson(models.Model):
-    module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name='lessons')
-    title = models.CharField(max_length=100, unique=True, primary_key=True)
-    pdf_url = models.TextField(blank=True, null=True)
-
-    class Meta:
-        db_table = 'lesson'
-
-    def __str__(self):
-        return f"{self.module.title} - {self.title}"
-
-
+# =====================================================
+# CUSTOM USER MODEL (SINGLE SOURCE OF TRUTH)
+# =====================================================
 class User(models.Model):
     id = models.AutoField(primary_key=True)
     username = models.CharField(max_length=50, unique=True)
     password_hash = models.TextField()
     full_name = models.CharField(max_length=100, blank=True, null=True)
-    role = models.CharField(max_length=50, default='student')
+    role = models.CharField(
+        max_length=50,
+        choices=(("student", "Student"), ("instructor", "Instructor")),
+        default="student",
+    )
 
     class Meta:
-        db_table = 'user'
+        db_table = "user"
 
     def __str__(self):
         return self.username
 
 
-# class UserVideo(models.Model):
-#     id = models.AutoField(primary_key=True)
-#     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='videos')
-#     video_url = models.TextField()
+# =====================================================
+# MODULES / LESSONS
+# =====================================================
+class Module(models.Model):
+    id = models.AutoField(primary_key=True)
+    title = models.CharField(max_length=100, unique=True)
 
-#     class Meta:
-#         db_table = 'user_video'
+    class Meta:
+        db_table = "module"
 
-#     def __str__(self):
-#         return self.user.username
-
-
-# class EventList(models.Model):
-#     event_code = models.CharField(max_length=10, unique=True, primary_key=True)  # e.g. A1, A2, A3...
-#     action = models.CharField(max_length=50)                   # e.g. start_test
-#     description = models.TextField(blank=True, null=True)
-
-#     class Meta:
-#         db_table = 'event_list'
-
-#     def __str__(self):
-#         return f"{self.event_code} - {self.action}"
+    def __str__(self):
+        return self.title
 
 
-# class LogData(models.Model):
-#     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='logs')
-#     event = models.ForeignKey(EventList, on_delete=models.CASCADE, related_name='logs')
-#     timestamp = models.DateTimeField(auto_now_add=True)
-#     data = models.TextField(blank=True, null=True)
-#     num_actions = models.IntegerField(blank=True, null=True)
+class Lesson(models.Model):
+    module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name="lessons")
+    title = models.CharField(max_length=100, unique=True, primary_key=True)
+    pdf_url = models.TextField(blank=True, null=True)
 
-#     class Meta:
-#         db_table = 'log_data'
+    class Meta:
+        db_table = "lesson"
 
-#     def __str__(self):
-#         return f"{self.user.username} - {self.event.event_code} - {self.timestamp.strftime('%Y-%m-%d %H:%M:%S')}"
+    def __str__(self):
+        return f"{self.module.title} - {self.title}"
 
 
+# =====================================================
+# QUIZZES
+# =====================================================
 class Quiz(models.Model):
-    quiz_difficulty = models.CharField(max_length=1)  # A, B, or C
+    quiz_difficulty = models.CharField(max_length=1)  # A, B, C
     quiz_number = models.IntegerField()
     problem_title = models.CharField(max_length=100, unique=True)
     problem_description = models.TextField(blank=True, null=True)
@@ -84,28 +60,112 @@ class Quiz(models.Model):
     quiz_data = models.JSONField(blank=True, null=True)
 
     class Meta:
-        db_table = 'quiz'
-        unique_together = ('quiz_difficulty', 'quiz_number')  # composite-like key
+        db_table = "quiz"
+        unique_together = ("quiz_difficulty", "quiz_number")
 
     def __str__(self):
         return f"{self.quiz_difficulty}{self.quiz_number} - {self.problem_title}"
 
-    @property
-    def quiz_id(self):
-        """Pseudo ID for internal use"""
-        return f"{self.quiz_difficulty}{self.quiz_number}"
-
 
 class UserQuizAttempt(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quiz_attempts')
-    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE, related_name='attempts')
-    user_code_submission = models.TextField()
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    quiz = models.ForeignKey(Quiz, on_delete=models.CASCADE)
+
     is_correct = models.BooleanField(default=False)
-    attempt_timestamp = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(default=timezone.now)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+
+# =====================================================
+# INSTRUCTOR ↔ STUDENT LINK
+# =====================================================
+class InstructorStudent(models.Model):
+    instructor = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="instructor_links",
+    )
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="student_links",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = 'user_quiz_attempt'
+        db_table = "instructor_student"
+        unique_together = ("instructor", "student")
 
     def __str__(self):
-          return f"{self.user.username} - {self.quiz.quiz_difficulty}{self.quiz.quiz_number} - {'Correct' if self.is_correct else 'Incorrect'}"
-    
+        return f"{self.instructor.username} → {self.student.username}"
+
+
+# =====================================================
+# BEHAVIOR LOGGING
+# =====================================================
+SEVERITY_CHOICES = [
+    ("none", "None"),
+    ("mild", "Mild"),
+    ("moderate", "Moderate"),
+    ("severe", "Severe"),
+]
+
+
+class BehaviorLog(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="behavior_logs",
+    )
+    attempt = models.ForeignKey(
+        UserQuizAttempt,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="behavior_logs",
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+    severity = models.CharField(
+        max_length=10,
+        choices=SEVERITY_CHOICES,
+        default="none",
+    )
+    score = models.FloatField(null=True, blank=True)
+    source = models.CharField(max_length=50, blank=True)
+    details = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        db_table = "behavior_log"
+        ordering = ["timestamp"]
+
+    def __str__(self):
+        return f"{self.user.username} | {self.severity}"
+
+
+# =====================================================
+# NOTIFICATIONS
+# =====================================================
+FEEDBACK_TYPE_CHOICES = [
+    ("motivation", "Motivation"),
+    ("hint", "Hint"),
+]
+
+
+class Notification(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    from_username = models.CharField(max_length=150, blank=True, null=True)
+    type = models.CharField(max_length=20, choices=FEEDBACK_TYPE_CHOICES)
+    message = models.TextField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "notification"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Notification → {self.user.username}"

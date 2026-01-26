@@ -1,39 +1,36 @@
-import axios from 'axios';
-import UserSession from './UserSession';
-import API_BASE_URL from '../config/api';
+// src/Query/LoginQuery.js
 
-// Login: POST /login/
-export default function Login(username, password) {
-  const payload = {
-    username: username,
-    password_hash: password,
-  };
+import { apiFetch } from "../config/api";
+import UserSession from "./UserSession";
 
-  return axios.post(`${API_BASE_URL}/login/`, payload, {
-    headers: {
-      'Content-Type': 'application/json',
+/**
+ * Login user
+ * POST /login/
+ */
+export default async function Login(username, password) {
+  const resp = await apiFetch("/login/", {
+    method: "POST",
+
+    // ✅ DO NOT JSON.stringify here
+    body: {
+      username,
+      password_hash: password,
     },
-  })
-  .then(response => {
-    console.log('Login Response:', response.data);
-    return response.data;
-  })
-  .catch(error => {
-    console.error('Login Error:', error.response?.data || error.message);
-    throw error;
   });
-}
 
-// Get user by username: GET /users/<username>/
-export function GetUser(username = null) {
-  const target = username || UserSession.getUsername();
-  if (!target) {
-    return Promise.reject(new Error('No username provided and no session user available'));
+  if (!resp.ok) {
+    throw new Error(resp.body?.detail || "Login failed");
   }
-  return axios.get(`${API_BASE_URL}/users/${encodeURIComponent(target)}/`)
-    .then(response => response.data)
-    .catch(error => {
-      console.error('GetUser Error:', error.response?.data || error.message);
-      throw error;
-    });
+
+  const user = resp.body;
+
+  // 🔑 Persist correct backend response
+  UserSession.setUser({
+    id: user.id,
+    username: user.username,
+    role: user.role,          // MUST come from backend
+    full_name: user.full_name,
+  });
+
+  return user;
 }

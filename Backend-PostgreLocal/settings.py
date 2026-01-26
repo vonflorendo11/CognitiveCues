@@ -1,24 +1,21 @@
-import os
-from dotenv import load_dotenv
 from urllib.parse import urlparse, parse_qsl
+import os
 
-load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL not set")
 
-# Get the DATABASE_URL from the environment
-database_url = os.getenv("https://console.neon.tech/app/projects/patient-dawn-83591855?database=neondb")
-if not database_url:
-    raise ValueError("DATABASE_URL not set in .env file")
-
-tmpPostgres = urlparse(database_url)
+tmp = urlparse(DATABASE_URL)
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': tmpPostgres.path[1:],  # remove leading '/'
-        'USER': tmpPostgres.username,
-        'PASSWORD': tmpPostgres.password,
-        'HOST': tmpPostgres.hostname,
-        'PORT': tmpPostgres.port or 5432,
-        'OPTIONS': dict(parse_qsl(tmpPostgres.query)),
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": tmp.path.lstrip("/"),
+        "USER": tmp.username,
+        "PASSWORD": tmp.password,
+        "HOST": tmp.hostname,
+        "PORT": tmp.port or 5432,
+        "OPTIONS": dict(parse_qsl(tmp.query)),  # sslmode=require
+        "CONN_MAX_AGE": 60,
     }
 }

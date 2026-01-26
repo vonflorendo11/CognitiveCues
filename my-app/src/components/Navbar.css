@@ -1,49 +1,114 @@
+/* Navbar.css */
 
-
-.nav-strip-container {
+.site-navbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 8px; /* visible hover area */
-  z-index: 1001;
-}
 
-.nav {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  background: linear-gradient(to top, #1e273f, #0f1724);
+  height: 60px;
+  z-index: 1000;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 20px;
-  box-shadow: 0 2px 4px rgba(18, 16, 48, 0.08);
-  transition: transform 220ms ease, box-shadow 220ms ease;
-  will-change: transform;
-  z-index: 1001;
+
+  padding: 0 20px;
+  background: linear-gradient(180deg, #071022 0%, #081428 100%);
+  color: #e6eef8;
+
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
-
-
-/* A small visible hint bar so users can discover the hover area */
-.nav-strip-container::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  margin: 2px 0;
-  background: rgba(0,0,0,0.06);
-  border-bottom: 1px solid rgba(0,0,0,0.03);
-  pointer-events: none;
-  border-radius: 0 0 4px 4px;
+/* Push app content below fixed navbar */
+.app-content-offset {
+  padding-top: 60px;
 }
 
-@media (max-width: 600px) {
-  .nav { padding: 10px; }
-  .nav-strip-container { height: 10px; }
-  .nav { transform: translateY(calc(-100% + 10px)); }
+/* Branding */
+.brand {
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Navigation links */
+.nav-links {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+  margin-left: 24px;
+}
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  color: #bcdff7;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nav-btn.active {
+  background: rgba(255, 255, 255, 0.15);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* Right-side actions */
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn {
+  background: #12b3a8;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #042522;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.btn:hover {
+  opacity: 0.95;
+}
+
+.btn.logout {
+  background: #ef4444;
+  color: white;
+}
+
+/* User info */
+.user-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  color: #d8eef9;
+}
+
+.user-name {
+  font-weight: 600;
+}
+
+.user-role {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+/* Responsive */
+@media (max-width: 720px) {
+  .nav-links {
+    display: none;
+  }
 }

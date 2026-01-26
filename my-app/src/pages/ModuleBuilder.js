@@ -1,79 +1,93 @@
-import React, { useState } from 'react';
-import TableofContents from '../components/TableofContents';
-import PDFviewer from '../components/PDFviewer';
-import CodeEditor from '../components/CodeEditor';
-import './ModuleBuilder.css';
+// src/pages/ModuleBuilder.js
+import React, { useState } from "react";
+import TableofContents from "../components/TableofContents";
+import PDFviewer from "../components/PDFviewer";
+import CodeEditor from "../components/CodeEditor";
+import "./ModuleBuilder.css";
 
-export default function ModuleBuilder({ module, onNavigate, user }) {
+export default function ModuleBuilder({ module, onNavigate }) {
   const [isTocOpen, setIsTocOpen] = useState(false);
+  const [fullscreenEditor, setFullscreenEditor] = useState(false);
 
-  const { title = 'Untitled Module', pdfUrl = '', initialCode = '', tocItems = [] } = module || {};
+  const {
+    title = "Untitled Module",
+    pdfUrl = "",
+    initialCode = "",
+    tocItems = [],
+  } = module || {};
 
   const handleRunCode = async ({ code, input }) => {
     try {
-      const response = await fetch('/api/compile/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, input }),
+      const response = await fetch("/api/compile/run/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_code: code, stdin: input }),
       });
-      if (!response.ok) throw new Error('Compilation failed');
+      if (!response.ok) throw new Error("Compilation failed");
       return await response.json();
     } catch (error) {
-      console.error('Error running code:', error);
-      return { output: 'Error: ' + error.message };
+      return { output: "Error: " + error.message };
     }
   };
 
-    return (
+  return (
     <>
-      {/* Separate TOC */}
       <TableofContents
         isOpen={isTocOpen}
         onToggle={() => setIsTocOpen(!isTocOpen)}
         items={tocItems}
-        onSelect={(item) => {
-          // Simple behavior: scroll main content to top and optionally show an alert or highlight.
-          // For now we'll just scroll the main content area into view so student can read the section.
-          const main = document.querySelector('.module-builder');
-          if (main) main.scrollIntoView({ behavior: 'smooth' });
-        }}
       />
 
-      {/* Main Module Content */}
-      <div
-        className="module-builder"
-      >
-        {/* Top Bar */}
-        <div className="top-bar">
-          <h2 className="module-title">{title}</h2>
-          <button
-            className="btn"
-            onClick={() => onNavigate('modules')}
-          >
-            Back to Modules
-          </button>
-        </div>
-
-        {/* Main Content */}
-        <div className="main-content">
-          
-          <div className="content-area">
-            {/* PDF */}
-            <div className={`pdf-container ${pdfUrl ? '' : 'pdf-placeholder'}`}>
-              {pdfUrl && <PDFviewer pdfUrl={pdfUrl} />}
-            </div>
-
-            {/* Code Editor */}
-            <div className="code-editor-wrapper">
-              <div className="code-container">
-                  <CodeEditor onSubmit={handleRunCode} initialCode={initialCode} />
-              </div>
-            </div>
-
+      <div className={`module-page ${fullscreenEditor ? "editor-fullscreen" : ""}`}>
+        {/* HEADER */}
+        <header className="module-header">
+          <div>
+            <h1 className="module-title">{title}</h1>
+            <p className="module-subtitle">C++ Learning Module</p>
           </div>
+
+          <div className="module-actions">
+            <button className="btn secondary" onClick={() => setIsTocOpen(true)}>
+              TOC
+            </button>
+            <button
+              className="btn secondary"
+              onClick={() => setFullscreenEditor(!fullscreenEditor)}
+            >
+              {fullscreenEditor ? "Exit Fullscreen" : "Fullscreen Editor"}
+            </button>
+            <button className="btn primary" onClick={() => onNavigate("modules")}>
+              Back
+            </button>
+          </div>
+        </header>
+
+        {/* BODY */}
+        <div className="module-body">
+          {!fullscreenEditor && (
+            <section className="module-panel pdf-panel">
+              {pdfUrl ? (
+                <PDFviewer pdfUrl={pdfUrl} />
+              ) : (
+                <div className="pdf-placeholder">No module content</div>
+              )}
+            </section>
+          )}
+
+          <section className="module-panel editor-panel">
+            <div className="editor-header">
+              Try It Yourself
+            </div>
+
+            <CodeEditor
+              initialCode={initialCode}
+              onSubmit={handleRunCode}
+              editorHeight={fullscreenEditor ? "70vh" : "42vh"}
+              outputHeight={fullscreenEditor ? "20vh" : "18vh"}
+            />
+          </section>
         </div>
       </div>
     </>
   );
-
 }

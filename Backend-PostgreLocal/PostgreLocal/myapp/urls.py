@@ -1,43 +1,51 @@
-from django.contrib import admin
 from django.urls import path
-from django.http import HttpResponse
-
-from myapp.views import (
-    RegisterView,
-    UserDetailView,
-    LoginView,
-    QuizView,
-    CodeExecutionView,
-    CodeResultView,
-    detect_behavior,
-    get_behavior_log,   # <-- REQUIRED IMPORT
-)
-
-def home(request):
-    return HttpResponse("Hello, world!")
+from . import views
+from .views import reset_behavior_log
 
 urlpatterns = [
-    # Admin panel
-    path('admin/', admin.site.urls),
+    # ======================
+    # AUTH
+    # ======================
+    path("register/", views.RegisterView.as_view()),
+    path("login/", views.LoginView.as_view()),
+    path("me/", views.me_view),
 
-    # Root
-    path('', home, name='home'),
+    # ======================
+    # QUIZZES
+    # ======================
+    path("quizzes/", views.QuizView.as_view()),
+    path("quiz/submit/", views.submit_quiz),
+    path("start-quiz-attempt/", views.start_quiz_attempt),
 
-    # User endpoints
-    path('users/', RegisterView.as_view(), name='user-list'),
-    path('users/<str:username>/', UserDetailView.as_view(), name='user-detail'),
-    path('login/', LoginView.as_view(), name='login'),
+    # ======================
+    # CODE EXECUTION
+    # ======================
+    path("compile/run/", views.CodeExecutionView.as_view()),
+    path("compile/result/<str:token>/", views.CodeResultView.as_view()),
 
-    # Quiz endpoints
-    path('quizzes/', QuizView.as_view(), name='quiz-list'),
+    # ======================
+    # BEHAVIOR
+    # ======================
+    path("behavior/detect/", views.detect_behavior),
 
-    # Behavior detection
-    path("detect_behavior/", detect_behavior, name="detect_behavior"),
+    # ✅ Analytics API (CONSISTENT NAMESPACE)
+    path("api/behavior-log/", views.get_behavior_log),
+    path("api/behavior-log/reset/", reset_behavior_log),
 
-    # Code execution endpoints
-    path("execute/", CodeExecutionView.as_view(), name="execute"),
-    path("result/<str:token>/", CodeResultView.as_view(), name="result"),
+    # ======================
+    # INSTRUCTOR
+    # ======================
+    path("instructor/students/", views.instructor_students),
+    path("instructor/add-student/", views.instructor_add_student),
+    path("instructor/remove-student/", views.remove_student),
+    path("instructor/student-logs/", views.instructor_student_logs),
+    path("instructor/student-scores/", views.instructor_student_scores),
+    path("instructor/session-behavior/", views.instructor_session_behavior),
+    path("instructor/student-attempts/", views.instructor_student_attempts),
+    path("instructor/attempt-severity/", views.instructor_attempt_severity_summary),
 
-    # Behavior CSV log endpoint
-    path("api/behavior-log/", get_behavior_log, name="behavior-log"),
+    # ======================
+    # NOTIFICATIONS
+    # ======================
+    path("notifications/", views.student_notifications),
 ]

@@ -1,76 +1,118 @@
-.module-builder {
-  display: flex;
-  flex-direction: column;
-  height: 90vh;
-  width: 90vw;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+/* PAGE */
+.module-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #020617, #0f172a);
+  color: #e5e7eb;
+  padding: 24px 32px;
+  box-sizing: border-box;
 }
 
-/* Top Bar */
-.top-bar {
+/* HEADER */
+.module-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid white;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
 }
 
+.module-title {
+  font-size: clamp(1.4rem, 2vw, 1.8rem);
+  font-weight: 700;
+}
 
-.back-button {
-  padding: 6px 12px;
+.module-subtitle {
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+/* ACTIONS */
+.module-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* BUTTONS */
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
   cursor: pointer;
-  border-radius: 4px;
-  background: white;
-  color: #1e273f;
-  transition: background 0.2s;
+  border: none;
 }
 
-.back-button:hover {
-  background: #1e273f;
-  color: white;
+.btn.primary {
+  background: #22c55e;
+  color: #022c22;
 }
 
-/* Main Content */
-.main-content {
+.btn.secondary {
+  background: #1e293b;
+  color: #e5e7eb;
+}
+
+/* BODY GRID */
+.module-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  height: calc(100vh - 140px);
+}
+
+/* PANELS */
+.module-panel {
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
   display: flex;
-  flex: 1;
+  flex-direction: column;
   overflow: hidden;
-  height: 100%;
 }
 
-.content-area {
-  display: flex;
-  gap: 20px; 
+/* PDF */
+.pdf-panel {
   padding: 10px;
-  box-sizing: border-box;
-  flex:1;
+  overflow: auto;
 }
 
-/* PDF Container */
-.pdf-container {
-  min-width: 0;
-  overflow: hidden;
-  background-color: white;
-  flex:4;
+/* PLACEHOLDER */
+.pdf-placeholder {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
 }
 
-/* PDF placeholder when empty */
-.pdf-container.pdf-placeholder {
-  background: #f9f9f9;
+/* EDITOR */
+.editor-panel {
+  display: flex;
+  flex-direction: column;
 }
 
-/* Code Editor */
-/* Code Editor – fills the space it is given */
-.code-container {
-  flex-direction: column;     
-  height: 100%;  
+.editor-header {
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-bottom: 1px solid #1e293b;
+  background: #020617;
 }
 
-.code-editor-wrapper{
-  overflow: hidden;     
-  flex: 3;
-  height: 100%;  
-  border: 1px solid #ddd;
+/* FULLSCREEN MODE */
+.editor-fullscreen .module-body {
+  grid-template-columns: 1fr;
+}
+
+.editor-fullscreen .pdf-panel {
+  display: none;
+}
+
+/* RESPONSIVE BREAKPOINT */
+@media (max-width: 1100px) {
+  .module-body {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
 }

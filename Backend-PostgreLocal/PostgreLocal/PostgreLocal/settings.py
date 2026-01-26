@@ -1,28 +1,34 @@
 """
 Django settings for PostgreLocal project.
 
-Production-safe and environment-based configuration.
+Local + Production (Neon PostgreSQL, SSL required)
 """
 
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from urllib.parse import urlparse, parse_qsl
 
 # ---------------------------------------------------------------------------
-# Base Directory Setup
+# Base Directory
 # ---------------------------------------------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables from .env
+# ---------------------------------------------------------------------------
+# Load environment variables
+# ---------------------------------------------------------------------------
 load_dotenv(BASE_DIR / ".env")
 
 # ---------------------------------------------------------------------------
-# Security and Debug Settings
+# Core Security Settings
 # ---------------------------------------------------------------------------
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key")
-DEBUG = os.getenv("DEBUG", "True") == "True"
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key")
+DEBUG = os.getenv("DEBUG", "False") == "True"
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+ALLOWED_HOSTS = os.getenv(
+    "ALLOWED_HOSTS",
+    "localhost,127.0.0.1"
+).split(",")
 
 # ---------------------------------------------------------------------------
 # Application Definition
@@ -34,15 +40,19 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+
+    # Third-party
     "rest_framework",
     "corsheaders",
+
+    # Local
     "myapp",
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",  # MUST be first
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -53,13 +63,17 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "PostgreLocal.urls"
 
+# ---------------------------------------------------------------------------
+# Templates
+# ---------------------------------------------------------------------------
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [os.path.join(BASE_DIR, "my-app/build")],
+        "DIRS": [BASE_DIR / "my-app" / "build"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
+                "django.template.context_processors.debug",
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
@@ -68,51 +82,33 @@ TEMPLATES = [
     },
 ]
 
+# ---------------------------------------------------------------------------
+# WSGI / ASGI
+# ---------------------------------------------------------------------------
 WSGI_APPLICATION = "PostgreLocal.wsgi.application"
+ASGI_APPLICATION = "PostgreLocal.asgi.application"
 
 # ---------------------------------------------------------------------------
-# REST Framework
+# ✅ DATABASE (Neon PostgreSQL via DATABASE_URL)
 # ---------------------------------------------------------------------------
-REST_FRAMEWORK = {
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
-    ],
-}
+DATABASE_URL = os.getenv("DATABASE_URL")
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL not set")
 
-# ---------------------------------------------------------------------------
-# CORS Settings
-# ---------------------------------------------------------------------------
-CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "False") == "True"
-
-CORS_ALLOWED_ORIGINS = os.getenv(
-    "CORS_ALLOWED_ORIGINS",
-    "https://hackstreet-boys-1-8e10.onrender.com,http://localhost:3000"
-).split(",")
-
-# ---------------------------------------------------------------------------
-# Database Configuration (From .env)
-# ---------------------------------------------------------------------------
+parsed = urlparse(DATABASE_URL)
 
 DATABASES = {
     "default": {
-        "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.postgresql"),
-        "NAME": os.getenv("DB_NAME", "postgres"),
-        "USER": os.getenv("DB_USER", "postgres"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "postgres"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-    },
-
-    "data_storage": {
-        "ENGINE": os.getenv("DATA_STORAGE_ENGINE", "django.db.backends.postgresql"),
-        "NAME": os.getenv("DATA_STORAGE_NAME", "data_storage"),
-        "USER": os.getenv("DATA_STORAGE_USER", "storage_user"),
-        "PASSWORD": os.getenv("DATA_STORAGE_PASSWORD", "storage_pass"),
-        "HOST": os.getenv("DATA_STORAGE_HOST", "data-storage"),  # matches docker-compose service name
-        "PORT": os.getenv("DATA_STORAGE_PORT", "5432"),
-    },
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": parsed.path.lstrip("/"),
+        "USER": parsed.username,
+        "PASSWORD": parsed.password,
+        "HOST": parsed.hostname,
+        "PORT": parsed.port or 5432,
+        "OPTIONS": dict(parse_qsl(parsed.query)),  # includes sslmode=require
+        "CONN_MAX_AGE": 60,
+    }
 }
-
 
 # ---------------------------------------------------------------------------
 # Password Validation
@@ -140,14 +136,47 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 # ---------------------------------------------------------------------------
-# Default Primary Key
+# Django REST Framework
 # ---------------------------------------------------------------------------
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+REST_FRAMEWORK = {
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.AllowAny",
+    ],
+}
 
 # ---------------------------------------------------------------------------
-# Judge0 API URL (Optional)
+# CORS
+# ---------------------------------------------------------------------------
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "authorization",
+    "content-type",
+    "origin",
+    "x-csrftoken",
+    "x-requested-with",
+    "x-user",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+
+# ---------------------------------------------------------------------------
+# Production Security
+# ---------------------------------------------------------------------------
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+# ---------------------------------------------------------------------------
+# Judge0
 # ---------------------------------------------------------------------------
 JUDGE0_API_URL = os.getenv("JUDGE0_API_URL", "http://localhost:2358")
-
-print("Loaded .env from:", BASE_DIR / ".env")
-print("DB_HOST =", os.getenv("DB_HOST"))
